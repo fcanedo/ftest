@@ -20,6 +20,7 @@ class GamePanel(initial: Game) extends JPanel:
     repaint()
 
   setPreferredSize(Dimension(Width, Height))
+  setMinimumSize(Dimension(MinWidth, MinHeight))
   setBackground(Background)
   setDoubleBuffered(true)
 
@@ -60,13 +61,18 @@ class GamePanel(initial: Game) extends JPanel:
     g.setColor(Color.WHITE)
     g.setFont(StatusFont)
     val fm = g.getFontMetrics
-    val x  = (getWidth - fm.stringWidth(text)) / 2
-    val y  = getHeight - Margin - (StatusHeight - fm.getHeight) / 2 - fm.getDescent
+    // Centre the text in a StatusHeight-tall strip directly below the grid.
+    val l          = boardLayout
+    val gridBottom = l.originY + l.cellSize * game.board.height
+    val x          = (getWidth - fm.stringWidth(text)) / 2
+    val y          = gridBottom + StatusHeight - (StatusHeight - fm.getHeight) / 2 - fm.getDescent
     g.drawString(text, x, y)
 
 object GamePanel:
   val Width        = 800
   val Height       = 600
+  val MinWidth     = 300 // small enough for any window, big enough to read the status line
+  val MinHeight    = 300
   val Margin       = 20
   val StatusHeight = 30
   val CellGap      = 2
@@ -120,10 +126,15 @@ def menuBar(frame: JFrame, panel: GamePanel, rng: Random): JMenuBar =
     val frame = JFrame("Game")
     val panel = GamePanel(Game.scrambled(DefaultSize, DefaultSize, rng))
     frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE)
-    frame.setResizable(false)
+    frame.setResizable(true)
     frame.setJMenuBar(menuBar(frame, panel, rng))
     frame.add(panel)
     frame.pack()
+    // Minimum window size: the panel minimum plus whatever the menu bar and borders take.
+    frame.setMinimumSize(Dimension(
+      frame.getWidth - panel.getWidth + GamePanel.MinWidth,
+      frame.getHeight - panel.getHeight + GamePanel.MinHeight
+    ))
     frame.setLocationRelativeTo(null) // center on screen
     frame.setVisible(true)
   }
