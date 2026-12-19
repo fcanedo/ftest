@@ -1,22 +1,31 @@
-import java.awt.event.{KeyEvent, MouseAdapter, MouseEvent, WindowEvent}
-import java.awt.{Color, Dimension, Font, Graphics, Graphics2D, Rectangle, RenderingHints}
+import java.awt.event.{ActionEvent, KeyEvent, MouseAdapter, MouseEvent, WindowEvent}
+import java.awt.{
+  BasicStroke, Color, Dimension, Font, Graphics, Graphics2D, Rectangle, RenderingHints
+}
 import javax.swing.{
-  ButtonGroup, JFrame, JMenu, JMenuBar, JMenuItem, JPanel, JRadioButtonMenuItem, KeyStroke,
-  SwingUtilities, WindowConstants
+  AbstractAction, ButtonGroup, JComponent, JFrame, JMenu, JMenuBar, JMenuItem, JPanel,
+  JRadioButtonMenuItem, KeyStroke, SwingUtilities, WindowConstants
 }
 import scala.util.Random
 
-/** Draws the game and turns mouse clicks into moves. */
+/** Draws the game and turns mouse clicks and keys into moves. */
 class GamePanel(initial: Game) extends JPanel:
   import GamePanel.*
 
-  private var game: Game = initial
+  private var game: Game     = initial
+  private var selection: Cursor = Cursor()
 
-  def currentGame: Game = game
+  def currentGame: Game     = game
+  def currentCursor: Cursor = selection
 
   /** Replaces the game (a move, undo, restart or new game) and redraws. */
   def update(f: Game => Game): Unit =
     game = f(game)
+    selection = selection.fit(game.board) // the board may have shrunk
+    repaint()
+
+  private def updateCursor(f: Cursor => Cursor): Unit =
+    selection = f(selection)
     repaint()
 
   setPreferredSize(Dimension(Width, Height))
@@ -28,6 +37,23 @@ class GamePanel(initial: Game) extends JPanel:
     override def mousePressed(e: MouseEvent): Unit =
       boardLayout.cellAt(e.getX, e.getY).foreach(p => update(_.click(p)))
   )
+
+  // Keys work whenever the window has focus, not only when the panel itself does.
+  private def bindKey(key: Int, name: String)(action: => Unit): Unit =
+    getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key, 0), name)
+    getActionMap.put(name, new AbstractAction:
+      def actionPerformed(e: ActionEvent): Unit = action
+    )
+
+  for (key, d) <- List(
+      KeyEvent.VK_UP    -> Direction.Up,
+      KeyEvent.VK_DOWN  -> Direction.Down,
+      KeyEvent.VK_LEFT  -> Direction.Left,
+      KeyEvent.VK_RIGHT -> Direction.Right
+    )
+  do bindKey(key, s"move-$d")(updateCursor(_.move(d, game.board)))
+  bindKey(KeyEvent.VK_SPACE, "flip")(selection.selected.foreach(p => update(_.click(p))))
+  bindKey(KeyEvent.VK_ESCAPE, "hide-cursor")(updateCursor(_.hide))
 
   /** The board fills the panel above the status line, leaving a margin around it. */
   private def boardLayout: Layout =
@@ -53,6 +79,17 @@ class GamePanel(initial: Game) extends JPanel:
       g.setColor(if game.board(p) == Cell.Black then Color.BLACK else Color.WHITE)
       // Leave a gap between cells so the grid stays visible.
       g.fillRect(r.x + CellGap, r.y + CellGap, r.width - 2 * CellGap, r.height - 2 * CellGap)
+    selection.selected.foreach(p => paintCursor(g, l.cellRect(p)))
+
+  /** A small square outline in the middle of the cell, visible on black and white. */
+  private def paintCursor(g: Graphics2D, cell: Rectangle): Unit =
+    val size   = (cell.width * CursorFraction).toInt.max(6)
+    val stroke = (cell.width / 16).max(2)
+    val x      = cell.x + (cell.width - size) / 2
+    val y      = cell.y + (cell.height - size) / 2
+    g.setColor(CursorColor)
+    g.setStroke(BasicStroke(stroke.toFloat))
+    g.drawRect(x, y, size, size)
 
   private def paintStatus(g: Graphics2D): Unit =
     val text =
@@ -78,6 +115,8 @@ object GamePanel:
   val CellGap      = 2
   val Background   = Color(96, 96, 96)
   val StatusFont   = Font(Font.SANS_SERIF, Font.BOLD, 20)
+  val CursorColor    = Color(230, 40, 40)
+  val CursorFraction = 0.4 // box size relative to the cell
 
 /** Board sizes offered in the Type menu, all square. */
 val Sizes       = Board.MinSize to 10
