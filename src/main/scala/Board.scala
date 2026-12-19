@@ -76,37 +76,24 @@ object Board:
         s"could not scramble a ${width}x$height board with $clicks clicks"
       ))
 
-/** A game in progress.
+/** A game in progress. Undo and redo are handled by [[History]], across games.
   *
-  * @param start  the board the game started with, used by [[restart]]
-  * @param board  the current board
-  * @param clicks the clicks made so far, most recent first, used by [[undo]]
-  * @param undone clicks taken back by [[undo]], most recent first, used by [[redo]]
+  * @param start the board the game started with, used by [[restart]]
+  * @param board the current board
+  * @param moves the number of clicks made since the start
   */
-final case class Game private (start: Board, board: Board, clicks: List[Pos], undone: List[Pos]):
-  def moves: Int = clicks.size
-
+final case class Game private (start: Board, board: Board, moves: Int):
   def isWon: Boolean = board.isSolved
 
-  /** Applies a click; ignored once the game is won. A new click discards what could be redone. */
+  /** Applies a click; ignored once the game is won. */
   def click(p: Pos): Game =
-    if isWon then this else copy(board = board.click(p), clicks = p :: clicks, undone = Nil)
+    if isWon then this else copy(board = board.click(p), moves = moves + 1)
 
-  /** Takes back the last click. Every click undoes itself, so this just repeats it. */
-  def undo: Game = clicks match
-    case last :: earlier => copy(board = board.click(last), clicks = earlier, undone = last :: undone)
-    case Nil             => this
-
-  /** Re-applies the last click taken back by [[undo]]. */
-  def redo: Game = undone match
-    case next :: rest => copy(board = board.click(next), clicks = next :: clicks, undone = rest)
-    case Nil          => this
-
-  /** Back to the starting board, with no moves made and nothing to redo. */
+  /** Back to the starting board, with no moves made. */
   def restart: Game = Game(start)
 
 object Game:
-  def apply(start: Board): Game = new Game(start, start, Nil, Nil)
+  def apply(start: Board): Game = new Game(start, start, 0)
 
   /** A new game on a freshly scrambled board of the given size. */
   def scrambled(width: Int, height: Int, rng: Random): Game =

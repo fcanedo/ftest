@@ -82,29 +82,8 @@ class BoardTest extends munit.FunSuite:
     assertEquals(won.moves, 3)
     assertEquals(won.click(Pos(0, 0)), won)
 
-  test("undo takes back clicks one at a time"):
-    val start = Game(Board.scrambled(clicks = 6, rng = Random(3)))
-    val played = start.click(Pos(0, 0)).click(Pos(2, 3)).click(Pos(4, 1))
-    assertEquals(played.moves, 3)
-    val once = played.undo
-    assertEquals(once.moves, 2)
-    assertEquals(once.board, start.click(Pos(0, 0)).click(Pos(2, 3)).board)
-    assertEquals(once.undo.undo.board, start.board)
-    assertEquals(once.undo.undo.moves, 0)
-
-  test("undo with no moves does nothing"):
-    val g = Game(Board.scrambled(clicks = 6, rng = Random(4)))
-    assertEquals(g.undo, g)
-
-  test("undo after winning reopens the game"):
-    val won = Game(Board.filled().click(Pos(1, 1))).click(Pos(1, 1))
-    assert(won.isWon)
-    val reopened = won.undo
-    assert(!reopened.isWon)
-    assertEquals(reopened.moves, 0)
-
   test("restart returns to the starting board with no moves"):
-    val start = Game(Board.scrambled(clicks = 6, rng = Random(5)))
+    val start  = Game(Board.scrambled(clicks = 6, rng = Random(5)))
     val played = start.click(Pos(1, 1)).click(Pos(3, 2))
     assertEquals(played.restart, start)
 
@@ -114,30 +93,3 @@ class BoardTest extends munit.FunSuite:
       assertEquals((g.board.width, g.board.height), (size, size))
       assert(!g.isWon, s"${size}x$size seed $seed")
       assertEquals(g.moves, 0)
-
-  test("redo re-applies undone clicks in order"):
-    val start  = Game(Board.scrambled(clicks = 6, rng = Random(6)))
-    val played = start.click(Pos(0, 0)).click(Pos(2, 3)).click(Pos(4, 1))
-    val back   = played.undo.undo
-    assertEquals(back.moves, 1)
-    assertEquals(back.redo.board, start.click(Pos(0, 0)).click(Pos(2, 3)).board)
-    assertEquals(back.redo.redo, played)
-
-  test("redo with nothing undone does nothing"):
-    val g = Game(Board.scrambled(clicks = 6, rng = Random(7))).click(Pos(1, 1))
-    assertEquals(g.redo, g)
-
-  test("a new click discards what could be redone"):
-    val g = Game(Board.scrambled(clicks = 6, rng = Random(8)))
-      .click(Pos(0, 0)).click(Pos(1, 1)).undo.click(Pos(3, 3))
-    assertEquals(g.redo, g)
-    assertEquals(g.moves, 2)
-
-  test("redo can re-win an undone win"):
-    val won = Game(Board.filled().click(Pos(1, 1))).click(Pos(1, 1))
-    assert(won.undo.redo.isWon)
-    assertEquals(won.undo.redo, won)
-
-  test("restart clears what could be redone"):
-    val g = Game(Board.scrambled(clicks = 6, rng = Random(9))).click(Pos(2, 2)).undo.restart
-    assertEquals(g.redo, g)

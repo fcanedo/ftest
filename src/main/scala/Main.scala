@@ -12,17 +12,33 @@ import scala.util.Random
 class GamePanel(initial: Game) extends JPanel:
   import GamePanel.*
 
-  private var game: Game     = initial
-  private var selection: Cursor = Cursor()
+  private var history: History[Game]           = History(initial)
+  private var selection: Cursor                = Cursor()
+  private var listeners: List[History[Game] => Unit] = Nil
 
-  def currentGame: Game     = game
-  def currentCursor: Cursor = selection
+  private def game: Game = history.present
 
-  /** Replaces the game (a move, undo, restart or new game) and redraws. */
-  def update(f: Game => Game): Unit =
-    game = f(game)
-    selection = selection.fit(game.board) // the board may have shrunk
-    repaint()
+  def currentGame: Game              = game
+  def currentHistory: History[Game]  = history
+  def currentCursor: Cursor          = selection
+
+  /** Calls `f` now and after every change, e.g. to keep the menus in step. */
+  def onChange(f: History[Game] => Unit): Unit =
+    listeners ::= f
+    f(history)
+
+  /** Applies an action (a click, restart or new game) as a step that can be undone. */
+  def update(f: Game => Game): Unit = setHistory(history.push(f(game)))
+
+  def undo(): Unit = setHistory(history.undo)
+  def redo(): Unit = setHistory(history.redo)
+
+  private def setHistory(h: History[Game]): Unit =
+    if h != history then
+      history = h
+      selection = selection.fit(game.board) // the board may have changed size
+      listeners.foreach(_(history))
+      repaint()
 
   private def updateCursor(f: Cursor => Cursor): Unit =
     selection = f(selection)
@@ -137,8 +153,8 @@ def menuBar(frame: JFrame, panel: GamePanel, rng: Random): JMenuBar =
   gameMenu.setMnemonic(KeyEvent.VK_G)
   gameMenu.add(item("New", KeyEvent.VK_N)(newGame(panel.currentGame.board.width)))
   gameMenu.add(item("Restart", KeyEvent.VK_S)(panel.update(_.restart)))
-  gameMenu.add(item("Undo", KeyEvent.VK_U)(panel.update(_.undo)))
-  gameMenu.add(item("Redo", KeyEvent.VK_R)(panel.update(_.redo)))
+  val undo = gameMenu.add(item("Undo", KeyEvent.VK_U)(panel.undo()))
+  val redo = gameMenu.add(item("Redo", KeyEvent.VK_R)(panel.redo()))
   gameMenu.addSeparator()
   gameMenu.add(item("Quit", KeyEvent.VK_Q)(
     frame.dispatchEvent(WindowEvent(frame, WindowEvent.WINDOW_CLOSING))
@@ -147,11 +163,19 @@ def menuBar(frame: JFrame, panel: GamePanel, rng: Random): JMenuBar =
   val typeMenu = JMenu("Type")
   typeMenu.setMnemonic(KeyEvent.VK_T)
   val group = ButtonGroup()
-  for size <- Sizes do
-    val i = JRadioButtonMenuItem(s"${size}x$size", size == DefaultSize)
+  val sizeItems = for size <- Sizes yield
+    val i = JRadioButtonMenuItem(s"${size}x$size")
     i.addActionListener(_ => newGame(size))
     group.add(i)
     typeMenu.add(i)
+    size -> i
+
+  // Undo/redo can switch between games of different sizes, so follow the current game.
+  panel.onChange { h =>
+    undo.setEnabled(h.canUndo)
+    redo.setEnabled(h.canRedo)
+    sizeItems.find(_._1 == h.present.board.width).foreach(_._2.setSelected(true))
+  }
 
   val bar = JMenuBar()
   bar.add(gameMenu)
