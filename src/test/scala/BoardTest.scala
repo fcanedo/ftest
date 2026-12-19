@@ -1,0 +1,83 @@
+import scala.util.Random
+
+class BoardTest extends munit.FunSuite:
+
+  private def flippedCount(before: Board, after: Board): Int =
+    before.positions.count(p => before(p) != after(p))
+
+  private def flippedPositions(before: Board, after: Board): Set[Pos] =
+    before.positions.filter(p => before(p) != after(p)).toSet
+
+  test("an interior click flips the cell and its 4 neighbours"):
+    val b = Board.filled()
+    val p = Pos(2, 2)
+    assertEquals(
+      flippedPositions(b, b.click(p)),
+      Set(p, Pos(1, 2), Pos(3, 2), Pos(2, 1), Pos(2, 3))
+    )
+
+  test("an edge click flips 4 cells"):
+    val b = Board.filled()
+    assertEquals(flippedCount(b, b.click(Pos(0, 2))), 4)
+    assertEquals(flippedCount(b, b.click(Pos(2, 4))), 4)
+
+  test("a corner click flips 3 cells"):
+    val b = Board.filled()
+    for p <- List(Pos(0, 0), Pos(0, 4), Pos(4, 0), Pos(4, 4)) do
+      assertEquals(flippedCount(b, b.click(p)), 3, s"corner $p")
+
+  test("clicking the same cell twice restores the board"):
+    val b = Board.scrambled(clicks = 6, rng = Random(1))
+    for p <- b.positions do assertEquals(b.click(p).click(p), b)
+
+  test("a filled board is solved, whatever the colour"):
+    assert(Board.filled().isSolved)
+    assert(Board.filled(cell = Cell.Black).isSolved)
+    assert(!Board.filled().click(Pos(0, 0)).isSolved)
+
+  test("a scrambled board is unsolved, and replaying its clicks solves it"):
+    for seed <- 0 until 50 do
+      val clicks = Board.scrambleClicks(clicks = 8, rng = Random(seed))
+      val b      = Board.scrambled(clicks = 8, rng = Random(seed))
+      assertEquals(b, Board.filled().clickAll(clicks), s"seed $seed")
+      assert(!b.isSolved, s"seed $seed")
+      assert(b.clickAll(clicks).isSolved, s"seed $seed")
+
+  test("scrambling rejects impossible click counts"):
+    intercept[IllegalArgumentException](Board.scrambled(clicks = 0, rng = Random(0)))
+    intercept[IllegalArgumentException](Board.scrambled(clicks = 26, rng = Random(0)))
+    // Clicking all 4 cells of a 2x2 board flips each cell 3 times: always solved.
+    intercept[IllegalArgumentException](Board.scrambled(2, 2, clicks = 4, rng = Random(0)))
+
+  test("boards must be at least 2x2"):
+    assertEquals(Board.filled(2, 2).positions.size, 4)
+    for (w, h) <- List((1, 1), (1, 5), (5, 1), (0, 3)) do
+      intercept[IllegalArgumentException](Board.filled(w, h))
+
+  test("a non-square board keeps rows and columns straight"):
+    val b = Board.filled(width = 7, height = 3)
+    assertEquals(b.positions.size, 21)
+    assert(b.contains(Pos(2, 6)))
+    assert(!b.contains(Pos(3, 0)))
+    assert(!b.contains(Pos(0, 7)))
+    assertEquals(
+      flippedPositions(b, b.click(Pos(2, 6))),
+      Set(Pos(2, 6), Pos(1, 6), Pos(2, 5))
+    )
+    assertEquals(
+      flippedPositions(b, b.click(Pos(1, 3))),
+      Set(Pos(1, 3), Pos(0, 3), Pos(2, 3), Pos(1, 2), Pos(1, 4))
+    )
+
+  test("clicking outside the board is rejected"):
+    intercept[IllegalArgumentException](Board.filled().click(Pos(5, 0)))
+
+  test("a game counts moves and ignores clicks once won"):
+    val start = Game(Board.filled().click(Pos(1, 1)))
+    val moved = start.click(Pos(3, 3))
+    assertEquals(moved.moves, 1)
+    assert(!moved.isWon)
+    val won = moved.click(Pos(3, 3)).click(Pos(1, 1))
+    assert(won.isWon)
+    assertEquals(won.moves, 3)
+    assertEquals(won.click(Pos(0, 0)), won)
