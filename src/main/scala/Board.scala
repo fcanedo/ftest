@@ -52,6 +52,10 @@ object Board:
     )
     new Board(width, height, Vector.fill(width * height)(cell))
 
+  /** How many random clicks to scramble a board with: 40% of the cells (10 for 5x5). */
+  def defaultScrambleClicks(width: Int, height: Int): Int =
+    math.max(1, width * height * 2 / 5)
+
   /** A solvable, unsolved board: a solved board after `clicks` distinct random clicks. */
   def scrambled(width: Int = 5, height: Int = 5, clicks: Int, rng: Random): Board =
     filled(width, height).clickAll(scrambleClicks(width, height, clicks, rng))
@@ -72,10 +76,38 @@ object Board:
         s"could not scramble a ${width}x$height board with $clicks clicks"
       ))
 
-/** A game in progress: the board plus the number of moves made. */
-final case class Game(board: Board, moves: Int = 0):
-  /** Applies a click; ignored once the game is won. */
-  def click(p: Pos): Game =
-    if isWon then this else Game(board.click(p), moves + 1)
+/** A game in progress.
+  *
+  * @param start  the board the game started with, used by [[restart]]
+  * @param board  the current board
+  * @param clicks the clicks made so far, most recent first, used by [[undo]]
+  * @param undone clicks taken back by [[undo]], most recent first, used by [[redo]]
+  */
+final case class Game private (start: Board, board: Board, clicks: List[Pos], undone: List[Pos]):
+  def moves: Int = clicks.size
 
   def isWon: Boolean = board.isSolved
+
+  /** Applies a click; ignored once the game is won. A new click discards what could be redone. */
+  def click(p: Pos): Game =
+    if isWon then this else copy(board = board.click(p), clicks = p :: clicks, undone = Nil)
+
+  /** Takes back the last click. Every click undoes itself, so this just repeats it. */
+  def undo: Game = clicks match
+    case last :: earlier => copy(board = board.click(last), clicks = earlier, undone = last :: undone)
+    case Nil             => this
+
+  /** Re-applies the last click taken back by [[undo]]. */
+  def redo: Game = undone match
+    case next :: rest => copy(board = board.click(next), clicks = next :: clicks, undone = rest)
+    case Nil          => this
+
+  /** Back to the starting board, with no moves made and nothing to redo. */
+  def restart: Game = Game(start)
+
+object Game:
+  def apply(start: Board): Game = new Game(start, start, Nil, Nil)
+
+  /** A new game on a freshly scrambled board of the given size. */
+  def scrambled(width: Int, height: Int, rng: Random): Game =
+    Game(Board.scrambled(width, height, Board.defaultScrambleClicks(width, height), rng))
