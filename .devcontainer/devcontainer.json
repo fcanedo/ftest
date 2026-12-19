@@ -1,0 +1,32 @@
+{
+	"name": "sandcat-test-sandbox",
+	"dockerComposeFile": "compose-all.yml",
+	"service": "agent",
+	"workspaceFolder": "/workspaces/sandcat-test-sandbox",
+	// Preserve the compose `command` so the container's ENTRYPOINT
+	// (app-init.sh) runs on start — it installs the mitmproxy CA,
+	// adopts wg-client's resolv.conf, loads sandcat.env, and drops
+	// to the vscode user. Without this, JetBrains Gateway silently
+	// overrides the command and skips app-init.sh, bypassing
+	// sandcat's security boundary. Matches the Dev Containers spec
+	// default for dockerComposeFile scenarios.
+	"overrideCommand": false,
+	// Shared cache volumes (sandcat-cache-*) are declared external in
+	// compose-agent.override.yml. `sandcat run` creates them, but an IDE's
+	// "Reopen in Container" calls compose directly, so create them here first.
+	"initializeCommand": "bash ${localWorkspaceFolder}/.devcontainer/sandcat/scripts/ensure-cache-volumes.sh",
+	// Remove credential sockets that VS Code forwards into the container
+	// (SSH agent, git credential helper).  Clearing env vars alone only
+	// hides the paths — the socket files in /tmp can still be discovered
+	// by scanning.  The post-start script deletes them as best-effort
+	// hardening.
+	"postStartCommand": "bash /workspaces/sandcat-test-sandbox/.devcontainer/sandcat/scripts/app-post-start.sh",
+	// VS Code forwards host credential sockets into containers by default.
+	// Clear them so container code cannot use host SSH keys, GPG signing,
+	// or VS Code's git credential helpers to authenticate as the host user.
+	"remoteEnv": {
+		"SSH_AUTH_SOCK": "",
+		"GPG_AGENT_INFO": "",
+		"GIT_ASKPASS": ""
+	},
+}

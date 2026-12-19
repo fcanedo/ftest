@@ -1,0 +1,11 @@
+target/
+.bsp/
+.metals/
+.bloop/
+.idea/
+.vscode/
+project/project/
+*.semanticdb
+nvim.log
+project/metals.sbt
+.sandcat/settings.local.json

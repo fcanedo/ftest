@@ -1,0 +1,59 @@
+# User-customizable parts of the agent service (volumes, environment).
+# sandcat init populates this file; edit or uncomment entries freely — the
+# security-critical base stays in sandcat/compose-agent.yml. Relative paths
+# resolve from this directory (.devcontainer/).
+services:
+  agent:
+    environment:
+      - CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    working_dir: /workspaces/sandcat-test-sandbox
+    volumes:
+      # Mount the project's code
+      - ..:/workspaces/sandcat-test-sandbox
+      # Read-only devcontainer directory
+      - ../.devcontainer:/workspaces/sandcat-test-sandbox/.devcontainer:ro
+      # Read-only settings directory
+      - ../.sandcat:/workspaces/sandcat-test-sandbox/.sandcat:ro
+      # Host Claude config (optional)
+      - ${HOME}/.claude/CLAUDE.md:/home/vscode/.claude/CLAUDE.md:ro
+      - ${HOME}/.claude/agents:/home/vscode/.claude/agents:ro
+      - ${HOME}/.claude/commands:/home/vscode/.claude/commands:ro
+      # Read-only Git directory
+      # - ../.git:/workspace/.git:ro
+      # Read-only IntelliJ IDEA project directory
+      # - ../.idea:/workspace/.idea:ro
+
+      # Neovim config from the host, read-only
+      - ${HOME}/.config/nvim:/home/vscode/.config/nvim:ro
+      # Plugins, Metals and state stay inside the container
+      - nvim-data:/home/vscode/.local/share/nvim
+      - nvim-state:/home/vscode/.local/state/nvim
+
+      # Shared dependency caches for the selected stacks (SANDCAT_MOUNT_SHARED_CACHE=false to disable)
+      - sandcat-cache-maven:/home/vscode/.m2/repository
+      - sandcat-cache-coursier:/home/vscode/.cache/coursier
+      - sandcat-cache-gradle:/home/vscode/.gradle/caches
+      - sandcat-cache-gradle-wrapper:/home/vscode/.gradle/wrapper/dists
+      - sandcat-cache-ivy:/home/vscode/.ivy2/cache
+      - sandcat-cache-sbt-boot:/home/vscode/.sbt/boot
+volumes:
+  sandcat-cache-maven:
+    external: true
+    name: sandcat-cache-maven
+  sandcat-cache-coursier:
+    external: true
+    name: sandcat-cache-coursier
+  sandcat-cache-gradle:
+    external: true
+    name: sandcat-cache-gradle
+  sandcat-cache-gradle-wrapper:
+    external: true
+    name: sandcat-cache-gradle-wrapper
+  sandcat-cache-ivy:
+    external: true
+    name: sandcat-cache-ivy
+  sandcat-cache-sbt-boot:
+    external: true
+    name: sandcat-cache-sbt-boot
+  nvim-data:
+  nvim-state:

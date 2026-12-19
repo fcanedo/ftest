@@ -1,0 +1,15 @@
+{
+  "packages": [
+    "fd@latest",
+    "fzf@latest",
+    "gh@latest",
+    "jq@latest",
+    "ripgrep@latest",
+    "tmux@latest",
+    "vim@latest",
+    "temurin-bin-25@latest",
+    "scala@latest",
+    "sbt@latest",
+    "scala-cli@latest"
+  ]
+}

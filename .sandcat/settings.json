@@ -1,0 +1,10 @@
+{
+  "network": [
+    {
+      "preset": "java"
+    },
+    {
+      "preset": "scala"
+    }
+  ]
+}
